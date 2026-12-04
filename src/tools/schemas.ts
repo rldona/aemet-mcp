@@ -42,7 +42,7 @@ function str(v: unknown): string | null {
 // ---------------------------------------------------------------------------
 
 const unidadesSchema = z
-  .record(z.string())
+  .record(z.string(), z.string())
   .describe(
     "Unidad de cada magnitud de esta respuesta. Va en el payload para no tener " +
       "que suponerla ni deducirla del orden de magnitud.",
