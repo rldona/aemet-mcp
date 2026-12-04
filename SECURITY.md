@@ -39,7 +39,9 @@ servidor HTTP completo (`express`, `hono`, `express-rate-limit`) para transporte
 que este proyecto no usa. Cuando ahí aparece un aviso y el SDK aún no ha publicado
 la actualización, se fija la versión parcheada con `overrides` en `package.json`,
 comentando por qué. Es lo que hay hoy para `ip-address`, `hono`,
-`@hono/node-server`, `qs` y `fast-uri`.
+`@hono/node-server`, `qs`, `fast-uri`, `body-parser`, `proxy-addr` y
+`cross-spawn`. En desarrollo se fijan igual `esbuild` (tsup 8 aún pide 0.27),
+`postcss` y `source-map-js`.
 
 **Excepciones.** `npm audit` no permite silenciar un aviso concreto, así que la vía
 no es relajar el umbral global para esquivar uno. Si un aviso no es explotable aquí

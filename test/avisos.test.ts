@@ -305,3 +305,39 @@ describe("avisosParaPunto", () => {
     expect(sinGeometria).toHaveLength(1);
   });
 });
+
+describe("parseCapAlert: entradas patológicas (ReDoS)", () => {
+  // Antes se extraían bloques con regex perezosas (/<info>[\s\S]*?<\/info>/g…),
+  // cuadráticas ante aperturas repetidas sin cierre: con estos tamaños tardaban
+  // segundos o minutos. Ahora la extracción es lineal; el umbral es holgado
+  // para no depender de la máquina de CI.
+  const N = 100_000;
+  const casos: [string, string][] = [
+    ["<info> repetido sin cierre", "<info>".repeat(N)],
+    ["<area> repetido sin cierre", `<info><language>es-ES</language>${"<area>".repeat(N)}</info>`],
+    [
+      "<polygon> repetido sin cierre",
+      `<info><language>es-ES</language><area><areaDesc>x</areaDesc>${"<polygon>a".repeat(N)}</area></info>`,
+    ],
+    [
+      "<valueName> repetido sin <value> de cierre",
+      `<info><language>es-ES</language>${"<valueName>AEMET-Meteoalerta nivel</valueName> <value>".repeat(N)}</info>`,
+    ],
+  ];
+
+  for (const [nombre, xml] of casos) {
+    it(`${nombre}: termina en tiempo lineal`, () => {
+      const t0 = performance.now();
+      expect(parseCapAlert(xml, NOW)).toBeNull();
+      expect(performance.now() - t0).toBeLessThan(1000);
+    });
+  }
+
+  it("sigue leyendo parámetros con espacios entre valueName y value", () => {
+    const xml = capXml({ nivel: "naranja", expires: FUTURO }).replace(
+      "<valueName>AEMET-Meteoalerta nivel</valueName><value>",
+      "<valueName>AEMET-Meteoalerta nivel</valueName>\n      <value>",
+    );
+    expect(parseCapAlert(xml, NOW)!.nivel).toBe("naranja");
+  });
+});

@@ -93,9 +93,39 @@ function decodeEntities(s: string): string {
     .replace(/&amp;/g, "&");
 }
 
+/**
+ * Contenido de cada `<name>...</name>` de `xml`, en orden y sin solaparse.
+ *
+ * Equivale a `/<name>([\s\S]*?)<\/name>/g`, pero con `indexOf`: lineal en el
+ * tamaño de la entrada. La regex perezosa vuelve a recorrer el resto del texto
+ * desde cada apertura sin cierre, así que un fichero CAP malformado o hostil
+ * ("<area><area><area>...") la hacía cuadrática (ReDoS polinómico).
+ */
+function bloques(xml: string, name: string): string[] {
+  const open = `<${name}>`;
+  const close = `</${name}>`;
+  const out: string[] = [];
+  let desde = 0;
+  for (;;) {
+    const ini = xml.indexOf(open, desde);
+    if (ini === -1) break;
+    const contenido = ini + open.length;
+    const fin = xml.indexOf(close, contenido);
+    // Sin cierre a partir de aquí no habrá ningún bloque completo más.
+    if (fin === -1) break;
+    out.push(xml.slice(contenido, fin));
+    desde = fin + close.length;
+  }
+  return out;
+}
+
+/** Contenido del primer `<name>...</name>`, con entidades decodificadas. */
 function tag(xml: string, name: string): string | undefined {
-  const m = xml.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`));
-  return m ? decodeEntities(m[1]!.trim()) : undefined;
+  const ini = xml.indexOf(`<${name}>`);
+  if (ini === -1) return undefined;
+  const contenido = ini + name.length + 2;
+  const fin = xml.indexOf(`</${name}>`, contenido);
+  return fin === -1 ? undefined : decodeEntities(xml.slice(contenido, fin).trim());
 }
 
 /**
@@ -105,11 +135,11 @@ function tag(xml: string, name: string): string | undefined {
  */
 function parseZonas(infoXml: string): ZonaAviso[] {
   const zonas: ZonaAviso[] = [];
-  for (const bloque of infoXml.match(/<area>[\s\S]*?<\/area>/g) ?? []) {
+  for (const bloque of bloques(infoXml, "area")) {
     const descripcion = tag(bloque, "areaDesc");
     if (!descripcion) continue;
-    const poligonos = (bloque.match(/<polygon>([\s\S]*?)<\/polygon>/g) ?? [])
-      .map((p) => parsePoligono(p.replace(/<\/?polygon>/g, "")))
+    const poligonos = bloques(bloque, "polygon")
+      .map((p) => parsePoligono(p))
       .filter((p) => p.length > 0);
     zonas.push({
       descripcion,
@@ -122,11 +152,19 @@ function parseZonas(infoXml: string): ZonaAviso[] {
 
 /** Valor de un <parameter> por su <valueName>. */
 function parametro(infoXml: string, valueName: string): string | undefined {
-  const re = new RegExp(
-    `<valueName>${valueName}</valueName>\\s*<value>([\\s\\S]*?)</value>`,
-  );
-  const m = infoXml.match(re);
-  return m ? decodeEntities(m[1]!.trim()) : undefined;
+  // Equivale a /<valueName>X<\/valueName>\s*<value>([\s\S]*?)<\/value>/ (sirve
+  // para <parameter> y <geocode>), con búsqueda lineal como en `bloques`.
+  const clave = `<valueName>${valueName}</valueName>`;
+  for (let i = infoXml.indexOf(clave); i !== -1; i = infoXml.indexOf(clave, i + 1)) {
+    let j = i + clave.length;
+    while (j < infoXml.length && /\s/.test(infoXml[j]!)) j++;
+    if (!infoXml.startsWith("<value>", j)) continue;
+    const ini = j + "<value>".length;
+    const fin = infoXml.indexOf("</value>", ini);
+    if (fin === -1) return undefined; // sin cierre, ninguna ocurrencia posterior lo tendrá
+    return decodeEntities(infoXml.slice(ini, fin).trim());
+  }
+  return undefined;
 }
 
 /**
@@ -140,8 +178,8 @@ export function parseCapAlert(xml: string, now: number): Aviso | null {
   if (tag(xml, "status") && tag(xml, "status") !== "Actual") return null;
 
   // Bloque <info> en español (hay uno por idioma: es-ES, en-GB).
-  const infoEs = (xml.match(/<info>[\s\S]*?<\/info>/g) ?? []).find((b) =>
-    /<language>es-ES<\/language>/.test(b),
+  const infoEs = bloques(xml, "info").find((b) =>
+    b.includes("<language>es-ES</language>"),
   );
   if (!infoEs) return null;
 

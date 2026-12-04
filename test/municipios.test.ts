@@ -117,6 +117,17 @@ describe("provincia de los municipios", () => {
 // ---------------------------------------------------------------------------
 
 describe("nombreNatural", () => {
+  it("resiste entradas patológicas sin backtracking polinómico (ReDoS)", () => {
+    // La regex anterior, /^(.+),\s*([^,]+)$/, era cuadrática con "a," seguido de
+    // muchos espacios y sin coincidencia final. El umbral es holgado para no
+    // depender de la máquina.
+    const hostil = "a," + " ".repeat(100_000) + ",";
+    const t0 = performance.now();
+    expect(nombreNatural(hostil)).toBe(hostil);
+    expect(variantesNombre(hostil).secundarias).toEqual([]);
+    expect(performance.now() - t0).toBeLessThan(1000);
+  });
+
   it("antepone el artículo pospuesto", () => {
     expect(nombreNatural("Campello, el")).toBe("el Campello");
     expect(nombreNatural("Coruña, A")).toBe("A Coruña");

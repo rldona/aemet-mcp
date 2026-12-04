@@ -7,7 +7,31 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [No publicado]
 
-_Nada por ahora._
+Preparado como **0.6.0** (versión ya subida en `package.json`, sin publicar).
+
+### Cambiado
+
+- **zod 4.** La dependencia pasa de `zod ^3` a `zod ^4.6.6`. Todo zod por debajo
+  de 4.6.6 está afectado por GHSA-mrhx-c7xc-m3w5 y la rama 3 no tiene parche, así
+  que quien consumía la librería tenía que forzar zod 4 con `overrides`; ya no
+  hace falta. Si tu proyecto usa zod 3 junto a esta librería, tendrás dos copias.
+- `@modelcontextprotocol/sdk` sube a `^1.32.2`, que cierra cinco avisos (dos de
+  ellos altos) del propio SDK.
+- Desarrollo: `vitest` 2 → 4 y `tsup` a 8.5.
+
+### Seguridad
+
+- Las transitivas vulnerables que arrastra el SDK quedan fijadas a su versión
+  parcheada con `overrides`: `@hono/node-server` 2.1.3+, `hono` 4.13.16+,
+  `fast-uri` 3.1.9+, `ip-address` 10.7.4+, `qs` 6.16.1+, `body-parser` 2.4.0+,
+  `proxy-addr` 2.0.8+ y `cross-spawn` 7.1.1+ (y en desarrollo `esbuild`,
+  `postcss` y `source-map-js`). `npm audit` queda sin avisos.
+- **ReDoS en el parseo de avisos CAP y de nombres de municipio.** Los bloques
+  `<info>`, `<area>`, `<polygon>` y los `<valueName>`/`<value>` se extraían con
+  regex perezosas, cuadráticas ante aperturas repetidas sin cierre; un fichero
+  de AEMET malformado podía bloquear el proceso. Ahora se recorren con `indexOf`
+  en tiempo lineal. Lo mismo para la separación del artículo pospuesto
+  (`/^(.+),\s*([^,]+)$/` → última coma). Hay tests con entradas patológicas.
 
 ## [0.5.1] - 2026-09-08
 
