@@ -31,11 +31,13 @@ const ARTICULOS = new Set([
 
 /** Separa "Campello, el" en base y artículo, si lo que hay tras la coma lo es. */
 function partirArticulo(segmento: string): { base: string; articulo: string } | null {
-  const m = /^(.+),\s*([^,]+)$/.exec(segmento);
-  if (!m) return null;
-  const articulo = m[2]!.trim();
-  if (!ARTICULOS.has(normalize(articulo))) return null;
-  return { base: m[1]!.trim(), articulo };
+  // Lo que va tras la ÚLTIMA coma. Antes era /^(.+),\s*([^,]+)$/, cuyo `\s*`
+  // solapado con `[^,]+` daba backtracking polinómico con "a," + muchos espacios.
+  const coma = segmento.lastIndexOf(",");
+  if (coma < 1) return null;
+  const articulo = segmento.slice(coma + 1).trim();
+  if (!articulo || !ARTICULOS.has(normalize(articulo))) return null;
+  return { base: segmento.slice(0, coma).trim(), articulo };
 }
 
 /** "Campello, el" -> "el Campello"; "Atzúbia, l'" -> "l'Atzúbia". */
